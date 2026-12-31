@@ -2,17 +2,12 @@ services:
   - type: web
     name: applydiary
     runtime: node
-    plan: starter
+    plan: free
     region: oregon
     autoDeployTrigger: off
     buildCommand: npm ci --include=dev && npm --workspace apps/api run prisma:generate && npm run build
-    preDeployCommand: npm --workspace apps/api run prisma:deploy
-    startCommand: npm --workspace apps/api start
+    startCommand: node apps/api/check-hosted-db.mjs && npm --workspace apps/api run prisma:deploy && npm --workspace apps/api start
     healthCheckPath: /health
-    disk:
-      name: documents
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
@@ -20,18 +15,11 @@ services:
         value: "22"
       - key: SERVE_WEB
         value: "true"
-      - key: UPLOADS_DIR
-        value: /var/data/uploads
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL
-        fromDatabase:
-          name: applydiary-db
-          property: connectionString
-
-databases:
-  - name: applydiary-db
-    region: oregon
-    plan: basic-256mb
-    postgresMajorVersion: "16"
-    ipAllowList: []
+        sync: false

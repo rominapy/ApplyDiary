@@ -249,7 +249,10 @@ function App() {
     try {
       const blob = await downloadDocument(doc.id);
       const url = URL.createObjectURL(blob);
-      window.open(url, "_blank", "noopener,noreferrer");
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = doc.fileName;
+      link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       setError("Could not open document.");
@@ -982,7 +985,7 @@ function App() {
                 </div>
                 <div className="row-actions">
                   <button className="secondary" onClick={() => void handleOpenDocument(doc)}>
-                    Open
+                    Download
                   </button>
                   <button className="secondary" onClick={() => void handleDeleteDocument(doc.id)}>
                     Delete

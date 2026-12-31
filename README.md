@@ -66,24 +66,27 @@ npm run db:down
 
 ### Hosting at one URL
 
-[Deploy ApplyDiary on Render](https://render.com/deploy?repo=https://github.com/rominapy/ApplyDiary).
-Review the paid web service, database, and upload disk before approving.
-The Blueprint generates a signing secret and connects the database automatically.
+1. Create a dedicated project on [Supabase Free](https://supabase.com/dashboard).
+   Under Storage, create a **private** bucket named `resumes`. Do not add public
+   read or write policies. Do not expose the `applydiary` schema in the Data API.
+2. [Deploy ApplyDiary on Render](https://render.com/deploy?repo=https://github.com/rominapy/ApplyDiary).
+   Review the Blueprint: one Free web service, no Render database or disk.
+3. Enter the following only in Render's server-side environment form:
 
-Use a Node web host with PostgreSQL and a persistent disk. Run these commands
-from the repository root:
+   - `DATABASE_URL`: Supabase **Connect > Session pooler** URI (port 5432).
+     Replace the password placeholder with the URL-encoded database password.
+     Append `?schema=applydiary&sslmode=require` (use `&` if the URI already has a query).
+   - `SUPABASE_URL`: project's HTTPS API URL.
+   - `SUPABASE_SECRET_KEY`: server secret key from Supabase API Keys, not a publishable key.
 
-- Build: `npm ci --include=dev && npm --workspace apps/api run prisma:generate && npm run build`
-- Release (before starting the new version): `npm --workspace apps/api run prisma:deploy`
-- Start: `npm --workspace apps/api start`
+4. Deploy. Startup applies Prisma migrations and checks that the bucket is private.
+   Open the web service's HTTPS URL when Live. Register two test accounts, upload
+   a dummy file with one, and verify it downloads only for the owner. Delete it.
+   Do not add any secrets as `VITE_*` variables.
 
-Set `NODE_ENV=production`, `SERVE_WEB=true`, `DATABASE_URL` (the hosted
-database connection string), `JWT_SECRET` (generate with `openssl rand -hex 32`),
-and `CLIENT_ORIGIN` (the host's public HTTPS origin). Leave `VITE_API_URL` unset
-when building so the browser uses that same origin. Set `UPLOADS_DIR` to the
-persistent disk mount, outside the public web directory. Use a single instance
-with that disk. The host supplies `PORT`; use `/health` for its HTTP check.
-Never put database credentials or signing keys in frontend variables.
+This starts an empty hosted database. Existing local or paid-host data is not
+copied. Back up any existing database and upload disk before retiring old
+resources. Changing this Blueprint does not guarantee old charges stop.
 
 ### Features
 

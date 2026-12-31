@@ -8,6 +8,7 @@ import documentsRouter from "./routes/documents.js";
 import aiRouter from "./routes/ai.js";
 import { env } from "./utils/env.js";
 import { prisma } from "./utils/prisma.js";
+import { verifyStorage } from "./utils/document-store.js";
 
 const app = express();
 
@@ -38,6 +39,7 @@ app.use((_, res) => {
   res.status(404).json({ message: "Not found" });
 });
 
+await verifyStorage();
 const server = app.listen(env.port, () => {
   console.log(`ApplyDiary API running on http://localhost:${env.port}`);
 });
