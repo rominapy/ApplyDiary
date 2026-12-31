@@ -44,6 +44,18 @@ export async function updateProfile(payload: { name: string }): Promise<User> {
   return data.user;
 }
 
+export interface DiscoverJob {
+  company: string;
+  role: string;
+  location: string;
+  type: Application["location"];
+  url: string;
+}
+
+export async function listJobs() {
+  return (await client.get<{ jobs: DiscoverJob[]; partial: boolean }>("/discover")).data;
+}
+
 export async function listApplications(params?: {
   status?: string;
   search?: string;

@@ -5,6 +5,7 @@ import { accessSync } from "node:fs";
 import authRouter from "./routes/auth.js";
 import applicationsRouter from "./routes/applications.js";
 import documentsRouter from "./routes/documents.js";
+import discoverRouter from "./routes/discover.js";
 import aiRouter from "./routes/ai.js";
 import { env } from "./utils/env.js";
 import { prisma } from "./utils/prisma.js";
@@ -27,6 +28,7 @@ app.get("/health", (_, res) => {
 app.use("/auth", authRouter);
 app.use("/applications", applicationsRouter);
 app.use("/documents", documentsRouter);
+app.use("/discover", discoverRouter);
 app.use("/ai", aiRouter);
 
 if (process.env.SERVE_WEB === "true") {

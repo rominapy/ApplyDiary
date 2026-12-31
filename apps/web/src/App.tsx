@@ -9,6 +9,8 @@ import {
   generateFollowupEmail,
   getProfile,
   listApplications,
+  listJobs,
+  type DiscoverJob,
   listDocuments,
   listNotes,
   login,
@@ -291,22 +293,44 @@ function App() {
     }
   }
 
-  const mockJobs = useMemo(
-    () => [
-      { company: "Figma", role: "Frontend Engineer", location: "Remote", type: "remote" },
-      { company: "Stripe", role: "Full-Stack Engineer", location: "San Francisco", type: "on-site" },
-      { company: "Notion", role: "Product Engineer", location: "Remote", type: "remote" },
-      { company: "Airbnb", role: "Software Engineer", location: "Remote", type: "remote" },
-      { company: "Adobe", role: "Frontend Intern", location: "San Jose", type: "on-site" },
-      { company: "Shopify", role: "Platform Engineer", location: "Hybrid - Toronto", type: "hybrid" }
-    ],
-    []
-  );
+  const [jobs, setJobs] = useState<DiscoverJob[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [saving, setSaving] = useState<string[]>([]);
+  const [feedState, setFeedState] = useState<"loading" | "ready" | "partial" | "error">("loading");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (activeTab !== "discover" || !token) return;
+    let current = true;
+    setFeedState("loading");
+    Promise.all([listJobs(), listApplications()]).then(([feed, tracker]) => {
+      if (!current) return;
+      setJobs(feed.jobs);
+      setSaved(tracker.map(app => app.source ?? ""));
+      setFeedState(feed.partial ? "partial" : "ready");
+    }).catch(() => { if (current) setFeedState("error"); });
+    return () => { current = false; };
+  }, [activeTab, token, retry]);
+
+  async function saveJob(job: DiscoverJob) {
+    if (saved.includes(job.url) || saving.includes(job.url)) return;
+    setSaving(prev => [...prev, job.url]);
+    setError(null);
+    try {
+      await createApplication({ company: job.company, role: job.role.slice(0, 120),
+        status: "Draft", location: job.type, source: job.url, notes: job.location });
+      setSaved(prev => [...prev, job.url]);
+      await refreshApplications();
+    } catch {
+      setError("Could not save this role. Please try again.");
+    } finally {
+      setSaving(prev => prev.filter(url => url !== job.url));
+    }
+  }
 
   const filteredJobs = useMemo(() => {
     const query = jobQuery.trim().toLowerCase();
     const location = jobLocation.trim().toLowerCase();
-    return mockJobs.filter((job) => {
+    return jobs.filter((job) => {
       const matchesQuery = query
         ? job.company.toLowerCase().includes(query) || job.role.toLowerCase().includes(query)
         : true;
@@ -314,7 +338,7 @@ function App() {
       const matchesType = jobType === "all" ? true : job.type === jobType;
       return matchesQuery && matchesLocation && matchesType;
     });
-  }, [jobLocation, jobQuery, jobType, mockJobs]);
+  }, [jobLocation, jobQuery, jobType, jobs]);
 
   function startEditingApplication(app: Application) {
     setEditingApplicationId(app.id);
@@ -765,7 +789,8 @@ function App() {
                                 onChange={(e) => setEditForm((prev) => ({ ...prev, role: e.target.value }))}
                               />
                             ) : (
-                              app.role
+                              app.source?.startsWith("https://jobs.ashbyhq.com/") ?
+                                <a href={app.source} target="_blank" rel="noopener noreferrer">{app.role}</a> : app.role
                             )}
                           </td>
                           <td>
@@ -1001,7 +1026,7 @@ function App() {
       {activeTab === "discover" && (
         <section className="card">
           <h2>Discover</h2>
-          <p className="muted">Search curated roles (mock data for now). Real job APIs can plug in later.</p>
+          <p className="muted">Open roles from Linear and Ramp</p>
           <div className="discover-toolbar">
             <input
               placeholder="Search role or company"
@@ -1031,17 +1056,23 @@ function App() {
             </button>
           </div>
           <div className="discover-grid">
-            {filteredJobs.map((job) => (
-              <article key={job.company} className="discover-card">
+            {feedState === "loading" && <p role="status">Loading jobs...</p>}
+            {feedState === "error" && <p role="alert">Could not load Discover. <button onClick={() => setRetry(n => n + 1)}>Retry</button></p>}
+            {feedState === "partial" && <p role="status">One job board is temporarily unavailable.</p>}
+            {(feedState === "ready" || feedState === "partial") && filteredJobs.map((job) => (
+              <article key={job.url} className="discover-card">
                 <h3>{job.role}</h3>
                 <p>{job.company} · {job.location}</p>
                 <div className="row-actions">
-                  <button className="secondary">View details</button>
-                  <button className="secondary">Save</button>
+                  <a className="secondary" href={job.url} target="_blank" rel="noopener noreferrer">View details</a>
+                  <button className="secondary" disabled={saved.includes(job.url) || saving.includes(job.url)}
+                    onClick={() => void saveJob(job)}>
+                    {saved.includes(job.url) ? "Saved" : saving.includes(job.url) ? "Saving..." : "Save"}
+                  </button>
                 </div>
               </article>
             ))}
-            {filteredJobs.length === 0 && <p>No roles match your search yet.</p>}
+            {(feedState === "ready" || feedState === "partial") && filteredJobs.length === 0 && <p>No roles match your search.</p>}
           </div>
         </section>
       )}
