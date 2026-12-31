@@ -32,8 +32,8 @@ npm install
 2. Configure environment
 
 ```bash
-cp apps/api/.env.example apps/api/.env
-cp apps/web/.env.example apps/web/.env
+# Fresh checkout only: do not overwrite an existing .env.
+(set -C; printf 'DATABASE_URL=postgresql://postgres:postgres@localhost:5432/careerflow\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" > apps/api/.env)
 ```
 
 3. Start everything (Postgres + API + Web)
@@ -63,6 +63,29 @@ npm run db:down
 ```
 
 ## Current Scope
+
+### Hosting at one URL
+
+[Deploy ApplyDiary on Render](https://render.com/deploy?repo=https://github.com/rominapy/ApplyDiary).
+Review the paid web service, database, and upload disk before approving.
+The Blueprint generates a signing secret and connects the database automatically.
+
+Use a Node web host with PostgreSQL and a persistent disk. Run these commands
+from the repository root:
+
+- Build: `npm ci --include=dev && npm --workspace apps/api run prisma:generate && npm run build`
+- Release (before starting the new version): `npm --workspace apps/api run prisma:deploy`
+- Start: `npm --workspace apps/api start`
+
+Set `NODE_ENV=production`, `SERVE_WEB=true`, `DATABASE_URL` (the hosted
+database connection string), `JWT_SECRET` (generate with `openssl rand -hex 32`),
+and `CLIENT_ORIGIN` (the host's public HTTPS origin). Leave `VITE_API_URL` unset
+when building so the browser uses that same origin. Set `UPLOADS_DIR` to the
+persistent disk mount, outside the public web directory. Use a single instance
+with that disk. The host supplies `PORT`; use `/health` for its HTTP check.
+Never put database credentials or signing keys in frontend variables.
+
+### Features
 
 This initial scaffold includes:
 - JWT auth (`/auth/register`, `/auth/login`)

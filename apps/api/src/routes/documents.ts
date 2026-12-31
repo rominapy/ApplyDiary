@@ -8,9 +8,13 @@ import { prisma } from "../utils/prisma.js";
 
 const router = Router();
 
-const uploadsDir = path.resolve(process.cwd(), "uploads");
+const uploadsDir = path.resolve(process.env.UPLOADS_DIR || "uploads");
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+function getStoredFilePath(url: string): string {
+  return path.join(uploadsDir, path.basename(url));
 }
 
 const storage = multer.diskStorage({
@@ -67,6 +71,27 @@ router.post("/", upload.single("file"), async (req, res) => {
   res.status(201).json({ data: document });
 });
 
+router.get("/:id/download", async (req, res) => {
+  const doc = await prisma.document.findFirst({
+    where: { id: req.params.id, userId: req.auth!.userId, deletedAt: null }
+  });
+
+  if (!doc) {
+    res.status(404).json({ message: "Document not found" });
+    return;
+  }
+
+  const filePath = getStoredFilePath(doc.url);
+
+  if (!fs.existsSync(filePath)) {
+    res.status(404).json({ message: "File not found" });
+    return;
+  }
+
+  res.type(doc.fileType);
+  res.download(filePath, doc.fileName);
+});
+
 router.delete("/:id", async (req, res) => {
   const doc = await prisma.document.findFirst({
     where: { id: req.params.id, userId: req.auth!.userId, deletedAt: null }
@@ -81,6 +106,11 @@ router.delete("/:id", async (req, res) => {
     where: { id: doc.id },
     data: { deletedAt: new Date() }
   });
+
+  const filePath = getStoredFilePath(doc.url);
+  if (fs.existsSync(filePath)) {
+    fs.unlinkSync(filePath);
+  }
 
   res.status(204).send();
 });

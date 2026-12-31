@@ -1,5 +1,7 @@
 import cors from "cors";
 import express from "express";
+import { fileURLToPath } from "node:url";
+import { accessSync } from "node:fs";
 import authRouter from "./routes/auth.js";
 import applicationsRouter from "./routes/applications.js";
 import documentsRouter from "./routes/documents.js";
@@ -16,7 +18,6 @@ app.use(
   })
 );
 app.use(express.json());
-app.use("/uploads", express.static("uploads"));
 
 app.get("/health", (_, res) => {
   res.json({ ok: true, service: "applydiary-api" });
@@ -26,6 +27,12 @@ app.use("/auth", authRouter);
 app.use("/applications", applicationsRouter);
 app.use("/documents", documentsRouter);
 app.use("/ai", aiRouter);
+
+if (process.env.SERVE_WEB === "true") {
+  const root = new URL("../../web/dist/", import.meta.url);
+  accessSync(fileURLToPath(new URL("index.html", root)));
+  app.use(express.static(fileURLToPath(root)));
+}
 
 app.use((_, res) => {
   res.status(404).json({ message: "Not found" });

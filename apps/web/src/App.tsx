@@ -5,6 +5,7 @@ import {
   deleteApplication,
   deleteDocument,
   deleteNote,
+  downloadDocument,
   generateFollowupEmail,
   getProfile,
   listApplications,
@@ -66,7 +67,6 @@ function App() {
   const [profileName, setProfileName] = useState("");
   const [documents, setDocuments] = useState<Document[]>([]);
   const [documentFile, setDocumentFile] = useState<File | null>(null);
-  const apiBaseUrl = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
   const [followupDraft, setFollowupDraft] = useState("");
   const [followupLoading, setFollowupLoading] = useState(false);
   const [followupApp, setFollowupApp] = useState<Application | null>(null);
@@ -241,6 +241,18 @@ function App() {
       await refreshDocuments();
     } catch {
       setError("Could not delete document.");
+    }
+  }
+
+  async function handleOpenDocument(doc: Document) {
+    setError(null);
+    try {
+      const blob = await downloadDocument(doc.id);
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setError("Could not open document.");
     }
   }
 
@@ -960,9 +972,7 @@ function App() {
             <button type="submit">Upload document</button>
           </form>
           <div className="documents-list">
-            {documents.map((doc) => {
-              const docUrl = doc.url.startsWith("http") ? doc.url : `${apiBaseUrl}${doc.url}`;
-              return (
+            {documents.map((doc) => (
               <article key={doc.id} className="document-card">
                 <div>
                   <strong>{doc.fileName}</strong>
@@ -971,16 +981,15 @@ function App() {
                   </p>
                 </div>
                 <div className="row-actions">
-                  <a className="secondary" href={docUrl} target="_blank" rel="noreferrer">
+                  <button className="secondary" onClick={() => void handleOpenDocument(doc)}>
                     Open
-                  </a>
+                  </button>
                   <button className="secondary" onClick={() => void handleDeleteDocument(doc.id)}>
                     Delete
                   </button>
                 </div>
               </article>
-              );
-            })}
+            ))}
             {documents.length === 0 && <p>No documents uploaded yet.</p>}
           </div>
         </section>

@@ -2,7 +2,7 @@ import axios from "axios";
 import type { Application, Document, Note, User } from "./types";
 
 const client = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? "http://localhost:4000",
+  baseURL: import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:4000" : "/"),
   headers: {
     "Content-Type": "application/json"
   }
@@ -109,6 +109,13 @@ export async function uploadDocument(file: File): Promise<Document> {
 
 export async function deleteDocument(id: string): Promise<void> {
   await client.delete(`/documents/${id}`);
+}
+
+export async function downloadDocument(id: string): Promise<Blob> {
+  const { data } = await client.get(`/documents/${id}/download`, {
+    responseType: "blob"
+  });
+  return data;
 }
 
 export async function generateFollowupEmail(applicationId: string): Promise<{ draft: string }> {

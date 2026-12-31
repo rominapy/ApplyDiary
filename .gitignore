@@ -3,6 +3,7 @@ node_modules
 .env.*
 dist
 coverage
+*.tsbuildinfo
 apps/api/uploads
 .DS_Store
 npm-debug.log*
